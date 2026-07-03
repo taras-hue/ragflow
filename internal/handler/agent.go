@@ -306,17 +306,15 @@ func (h *AgentHandler) GetAgent(c *gin.Context) {
 }
 
 // updateAgentRequest is the wire shape for PUT /api/v1/agents/:canvas_id.
-type updateAgentRequest struct {
-	DSL entity.JSONMap `json:"dsl"`
-}
+type updateAgentRequest map[string]interface{}
 
-// UpdateAgent writes a new draft DSL to the canvas (no version created).
-// @Summary Update Agent (Draft)
+// UpdateAgent applies a partial update to the canvas draft.
+// @Summary Update Agent
 // @Tags agents
 // @Accept json
 // @Produce json
 // @Param canvas_id path string true "canvas id"
-// @Param request body updateAgentRequest true "draft DSL payload"
+// @Param request body updateAgentRequest true "agent update payload"
 // @Success 200 {object} map[string]interface{}
 // @Router /api/v1/agents/{canvas_id} [put]
 func (h *AgentHandler) UpdateAgent(c *gin.Context) {
@@ -331,7 +329,10 @@ func (h *AgentHandler) UpdateAgent(c *gin.Context) {
 		jsonError(c, common.CodeArgumentError, "Invalid request: "+err.Error())
 		return
 	}
-	if err := h.agentService.UpdateAgent(c.Request.Context(), user.ID, canvasID, req.DSL); err != nil {
+	if req == nil {
+		req = updateAgentRequest{}
+	}
+	if err := h.agentService.UpdateAgent(c.Request.Context(), user.ID, canvasID, map[string]interface{}(req)); err != nil {
 		ec, em := mapAgentError(err)
 		jsonError(c, ec, em)
 		return
@@ -1093,19 +1094,14 @@ func (h *AgentHandler) AgentChatCompletions(c *gin.Context) {
 	c.Writer.Header().Set("Content-Type", "text/event-stream")
 	c.Writer.Header().Set("Cache-Control", "no-cache")
 	c.Writer.Header().Set("Connection", "keep-alive")
-	// SSE wire format is the unified python envelope used by both
-	// /api/v1/agents/chat/completions and /api/v1/agentbots/<id>/completions.
-	// One frame per canvas event, all routed through
-	// service.WriteChatbotRunEvent so the two paths share one writer
-	// and one shape — see internal/service/bot_completion.go for the
-	// frame definition. The same unified envelope is used by the
-	// /api/v1/agents/{canvas_id}/run and /api/v1/agentbots/<id>/completions
-	// endpoints, all going through service.WriteChatbotRunEvent. The
-	// channel close is signalled by `data: [DONE]\n\n`. We do NOT emit
-	// an SSE `event:` line — the front-end's `use-send-message.ts`
+	// SSE wire format is the flat Python agent-canvas envelope:
+	// {event,message_id,task_id,session_id,created_at,data}. One
+	// frame is emitted per canvas event through service.WriteChatbotRunEvent.
+	// The channel close is signalled by `data: [DONE]\n\n`. We do NOT
+	// emit an SSE `event:` line — the front-end's use-send-message.ts
 	// parser feeds each `data:` line directly into JSON.parse and
-	// breaks on the `e` of `event:` (browser console: "SyntaxError:
-	// Unexpected token 'e', \"event: mes\"…").
+	// expects the event type in the JSON object's top-level `event`
+	// field.
 	emitted := false
 	for ev := range events {
 		emitted = true
