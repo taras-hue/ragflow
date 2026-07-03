@@ -331,8 +331,11 @@ func TestEmbedChunks_ModelError(t *testing.T) {
 	)
 	chunks := []map[string]any{{"text": "hello"}}
 	result, tc, err := svc.embedChunks(context.Background(), chunks, 10)
-	if err != nil {
-		t.Fatalf("expected no error (nil result on error), got %v", err)
+	if err == nil {
+		t.Fatal("expected error on model error")
+	}
+	if !strings.Contains(err.Error(), "model not found") {
+		t.Errorf("expected error containing 'model not found', got %v", err)
 	}
 	if result != nil {
 		t.Errorf("expected nil result on model error, got %v", result)

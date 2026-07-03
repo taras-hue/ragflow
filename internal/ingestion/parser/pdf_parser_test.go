@@ -80,9 +80,9 @@ func TestSectionsToMaps(t *testing.T) {
 	if s1["doc_type_kwd"] != "table" {
 		t.Errorf("doc_type_kwd = %v, want table", s1["doc_type_kwd"])
 	}
-	// img_id should be set since Image is not empty
-	if s1["img_id"] != "base64imgdata" {
-		t.Errorf("img_id = %v, want base64imgdata", s1["img_id"])
+	// image should be set since Image is not empty
+	if s1["image"] != "base64imgdata" {
+		t.Errorf("image = %v, want base64imgdata", s1["image"])
 	}
 
 	// section 2: pure image, no text
@@ -90,8 +90,8 @@ func TestSectionsToMaps(t *testing.T) {
 	if s2["text"] != "" {
 		t.Errorf("text = %v, want empty", s2["text"])
 	}
-	if s2["img_id"] != "base64imgdata" {
-		t.Errorf("img_id = %v, want base64imgdata", s2["img_id"])
+	if s2["image"] != "base64imgdata" {
+		t.Errorf("image = %v, want base64imgdata", s2["image"])
 	}
 }
 
