@@ -103,11 +103,19 @@ func (p *Parser) normalizePageRange(engine pdf.PDFEngine) (pageCount, fromPage, 
 	if err != nil {
 		return 0, 0, 0, err
 	}
+	fromPage = p.Config.FromPage
+	if fromPage < 0 {
+		fromPage = 0
+	} else if fromPage >= pageCount {
+		fromPage = pageCount - 1
+	}
 	toPage = p.Config.ToPage
 	if toPage < 0 || toPage >= pageCount {
 		toPage = pageCount - 1
 	}
-	fromPage = p.Config.FromPage
+	if toPage < fromPage {
+		toPage = fromPage
+	}
 	return pageCount, fromPage, toPage, nil
 }
 
@@ -193,6 +201,9 @@ func (p *Parser) processLargeDocument(ctx context.Context, engine pdf.PDFEngine,
 func (p *Parser) mergeBatchResults(result, batch *pdf.ParseResult) {
 	result.Sections = append(result.Sections, batch.Sections...)
 	result.Tables = append(result.Tables, batch.Tables...)
+	if result.PageImages == nil {
+		result.PageImages = make(map[int]image.Image)
+	}
 	for pg, img := range batch.PageImages {
 		result.PageImages[pg] = img
 	}
