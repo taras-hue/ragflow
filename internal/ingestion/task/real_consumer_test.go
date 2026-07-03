@@ -14,6 +14,9 @@
 //  limitations under the License.
 //
 
+//go:build integration
+// +build integration
+
 package task
 
 import (

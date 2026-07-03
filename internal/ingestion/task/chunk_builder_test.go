@@ -14,7 +14,7 @@
 //  limitations under the License.
 //
 
-package ingestion
+package task
 
 import (
 	"encoding/base64"
@@ -24,8 +24,8 @@ import (
 )
 
 const (
-	testDocID  = "doc-1"
-	testKBID   = "kb-1"
+	testDocID   = "doc-1"
+	testKBID    = "kb-1"
 	testDocName = "test.pdf"
 )
 
@@ -33,7 +33,7 @@ func TestPrepareDocs_Basic(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "Hello World", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
 	if len(chunks) != 1 {
 		t.Fatalf("expected 1 chunk, got %d", len(chunks))
@@ -63,9 +63,9 @@ func TestPrepareDocs_Multiple(t *testing.T) {
 		{"text": "Second", "doc_type_kwd": "text", "img_id": ""},
 		{"text": "Third", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-if len(chunks) != 3 {
+	if len(chunks) != 3 {
 		t.Fatalf("expected 3 chunks, got %d", len(chunks))
 	}
 
@@ -83,12 +83,12 @@ if len(chunks) != 3 {
 }
 
 func TestPrepareDocs_EmptyInput(t *testing.T) {
-	chunks := prepareDocs(nil, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(nil, testDocID, testKBID, testDocName, 0)
 	if chunks != nil {
 		t.Errorf("expected nil for empty input, got %d chunks", len(chunks))
 	}
 
-	chunks = prepareDocs([]map[string]any{}, testDocID, testKBID, testDocName, 0)
+	chunks = PrepareDocs([]map[string]any{}, testDocID, testKBID, testDocName, 0)
 	if chunks != nil {
 		t.Errorf("expected nil for empty input, got %d chunks", len(chunks))
 	}
@@ -98,9 +98,9 @@ func TestPrepareDocs_IDFormat(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "Content for ID test", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-id := chunks[0].ID
+	id := chunks[0].ID
 	// xxhash64 hex digest is 16 hex chars (64 bits = 16 hex digits)
 	matched, _ := regexp.MatchString(`^[0-9a-f]{1,16}$`, id)
 	if !matched {
@@ -116,15 +116,15 @@ func TestPrepareDocs_IDDeterministic(t *testing.T) {
 		{"text": "Deterministic test content", "doc_type_kwd": "text", "img_id": ""},
 	}
 
-	chunks1 := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
-	chunks2 := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks1 := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks2 := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-if chunks1[0].ID != chunks2[0].ID {
+	if chunks1[0].ID != chunks2[0].ID {
 		t.Errorf("ID not deterministic: %q vs %q", chunks1[0].ID, chunks2[0].ID)
 	}
 
 	// Different docID should produce different ID
-	chunks3 := prepareDocs(sections, "doc-2", testKBID, testDocName, 0)
+	chunks3 := PrepareDocs(sections, "doc-2", testKBID, testDocName, 0)
 	if chunks1[0].ID == chunks3[0].ID {
 		t.Error("different docIDs produced the same chunk ID")
 	}
@@ -134,9 +134,9 @@ func TestPrepareDocs_Timestamps(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "Timestamp test", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-c := chunks[0]
+	c := chunks[0]
 
 	// CreateTime should match the expected format
 	matched, _ := regexp.MatchString(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$`, c.CreateTime)
@@ -152,15 +152,15 @@ c := chunks[0]
 func TestPrepareDocs_Positions(t *testing.T) {
 	sections := []map[string]any{
 		{
-			"text":      "Positioned content",
+			"text":         "Positioned content",
 			"doc_type_kwd": "text",
-			"img_id":    "",
-			"positions": []float64{3, 150.5, 20, 400, 60},
+			"img_id":       "",
+			"positions":    []float64{3, 150.5, 20, 400, 60},
 		},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-c := chunks[0]
+	c := chunks[0]
 	if len(c.PageNumInt) != 1 || c.PageNumInt[0] != 3 {
 		t.Errorf("PageNumInt = %v, want [3]", c.PageNumInt)
 	}
@@ -173,9 +173,9 @@ func TestPrepareDocs_NoPositions(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "No positions", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-c := chunks[0]
+	c := chunks[0]
 	if c.PageNumInt != nil {
 		t.Errorf("PageNumInt = %v, want nil", c.PageNumInt)
 	}
@@ -187,14 +187,14 @@ c := chunks[0]
 func TestPrepareDocs_ImgID(t *testing.T) {
 	sections := []map[string]any{
 		{
-			"text":      "Content with image",
+			"text":         "Content with image",
 			"doc_type_kwd": "text",
-			"img_id":    "some_image_id_123",
+			"img_id":       "some_image_id_123",
 		},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-c := chunks[0]
+	c := chunks[0]
 	if c.ImgID != "some_image_id_123" {
 		t.Errorf("ImgID = %q, want %q", c.ImgID, "some_image_id_123")
 	}
@@ -204,9 +204,9 @@ func TestPrepareDocs_EmptyImgID(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "No image", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-c := chunks[0]
+	c := chunks[0]
 	if c.ImgID != "" {
 		t.Errorf("ImgID = %q, want empty string", c.ImgID)
 	}
@@ -220,9 +220,9 @@ func TestPrepareDocs_MixedContent(t *testing.T) {
 			"positions": []float64{2, 30, 10, 200, 80}},
 		{"text": "No position, no image", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
-if len(chunks) != 3 {
+	if len(chunks) != 3 {
 		t.Fatalf("expected 3 chunks, got %d", len(chunks))
 	}
 
@@ -254,13 +254,13 @@ func TestPrepareDocs_PageRank(t *testing.T) {
 	}
 
 	// pagerank=0 → PageRank should be 0 (unset)
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 	if chunks[0].PageRank != 0 {
 		t.Errorf("PageRank = %d, want 0", chunks[0].PageRank)
 	}
 
 	// pagerank=5 → PageRank should be 5
-	chunks = prepareDocs(sections, testDocID, testKBID, testDocName, 5)
+	chunks = PrepareDocs(sections, testDocID, testKBID, testDocName, 5)
 	if chunks[0].PageRank != 5 {
 		t.Errorf("PageRank = %d, want 5", chunks[0].PageRank)
 	}
@@ -271,7 +271,7 @@ func TestUploadChunkImages_WithImage(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "Has image", "doc_type_kwd": "text", "img_id": "", "image": imgBase64},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
 	var putBucket, putFnm string
 	putFn := func(bucket, fnm string, binary []byte) error {
@@ -303,7 +303,7 @@ func TestUploadChunkImages_PresetImgID(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "Has preset img_id", "doc_type_kwd": "text", "img_id": "preset-id-123", "image": "should-be-ignored"},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
 	callCount := 0
 	putFn := func(bucket, fnm string, binary []byte) error {
@@ -327,7 +327,7 @@ func TestUploadChunkImages_NoImage(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "No image", "doc_type_kwd": "text", "img_id": ""},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
 	callCount := 0
 	putFn := func(bucket, fnm string, binary []byte) error {
@@ -354,7 +354,7 @@ func TestUploadChunkImages_Mixed(t *testing.T) {
 		{"text": "No img", "doc_type_kwd": "text", "img_id": ""},
 		{"text": "Preset", "doc_type_kwd": "text", "img_id": "preset-001"},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
 	var callCount int
 	putFn := func(bucket, fnm string, binary []byte) error {
@@ -384,7 +384,7 @@ func TestUploadChunkImages_InvalidBase64(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "Bad image", "doc_type_kwd": "text", "img_id": "", "image": "!!!not-base64!!!"},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
 	putFn := func(bucket, fnm string, binary []byte) error {
 		return nil
@@ -400,7 +400,7 @@ func TestUploadChunkImages_PutError(t *testing.T) {
 	sections := []map[string]any{
 		{"text": "Put fails", "doc_type_kwd": "text", "img_id": "", "image": imgBase64},
 	}
-	chunks := prepareDocs(sections, testDocID, testKBID, testDocName, 0)
+	chunks := PrepareDocs(sections, testDocID, testKBID, testDocName, 0)
 
 	putFn := func(bucket, fnm string, binary []byte) error {
 		return errors.New("storage unavailable")
@@ -413,10 +413,23 @@ func TestUploadChunkImages_PutError(t *testing.T) {
 
 func TestChunkID_NotPanic(t *testing.T) {
 	// Edge cases: empty content
-	_ = chunkID("", testDocID)
-	_ = chunkID("content", "")
-	_ = chunkID("", "")
+	_ = ChunkID("", testDocID)
+	_ = ChunkID("content", "")
+	_ = ChunkID("", "")
 	// All should not panic
+}
+
+func TestChunkID_PreservesLeadingZero(t *testing.T) {
+	content := ""
+	docID := "doc-1"
+	got := ChunkID(content, docID)
+	want := "037fe13bd80c56aa"
+	if got != want {
+		t.Fatalf("ChunkID(%q, %q) = %q, want %q", content, docID, got, want)
+	}
+	if len(got) != 16 {
+		t.Fatalf("ChunkID length = %d, want 16", len(got))
+	}
 }
 
 func TestChunk_String(t *testing.T) {

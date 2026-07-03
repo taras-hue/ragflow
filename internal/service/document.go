@@ -103,12 +103,13 @@ type CreateDocumentRequest struct {
 
 // UpdateDocumentRequest update document request
 type UpdateDocumentRequest struct {
-	Name        *string  `json:"name"`
-	Run         *string  `json:"run"`
-	TokenNum    *int64   `json:"token_num"`
-	ChunkNum    *int64   `json:"chunk_num"`
-	Progress    *float64 `json:"progress"`
-	ProgressMsg *string  `json:"progress_msg"`
+	Name            *string  `json:"name"`
+	Run             *string  `json:"run"`
+	TokenNum        *int64   `json:"token_num"`
+	ChunkNum        *int64   `json:"chunk_num"`
+	Progress        *float64 `json:"progress"`
+	ProgressMsg     *string  `json:"progress_msg"`
+	ProcessDuration *float64 `json:"process_duration,omitempty"`
 }
 
 // DocumentResponse document response
@@ -607,6 +608,9 @@ func (s *DocumentService) UpdateDocument(id string, req *UpdateDocumentRequest) 
 	}
 	if req.ProgressMsg != nil {
 		document.ProgressMsg = req.ProgressMsg
+	}
+	if req.ProcessDuration != nil && *req.ProcessDuration > 0 {
+		document.ProcessDuration += *req.ProcessDuration
 	}
 
 	return s.documentDAO.Update(document)

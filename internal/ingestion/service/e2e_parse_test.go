@@ -14,7 +14,10 @@
 //  limitations under the License.
 //
 
-package ingestion
+//go:build integration
+// +build integration
+
+package service
 
 import (
 	"context"

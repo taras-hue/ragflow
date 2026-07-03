@@ -14,7 +14,8 @@
 //  limitations under the License.
 //
 
-package ingestion
+package service
+
 
 import (
 	"context"
@@ -31,6 +32,7 @@ import (
 	"ragflow/internal/entity"
 	"ragflow/internal/ingestion/parser"
 	"ragflow/internal/storage"
+	taskpkg "ragflow/internal/ingestion/task"
 
 	"google.golang.org/grpc"
 )
@@ -88,6 +90,11 @@ type Ingestor struct {
 	fileDAO     fileGetter
 	storageImpl storage.Storage
 	pdfParser   pdfParser
+
+	// runDocumentTask dispatches to the migrated task handler path.
+	// Tests may override this to verify branch routing without invoking
+	// the full downstream stack.
+	runDocumentTask func(ctx context.Context, ingestionTask *entity.IngestionTask, progressFn func(float64, string)) error
 }
 
 type TaskLog struct {
@@ -114,7 +121,7 @@ type TaskContext struct {
 func NewIngestor(name string, maxConcurrency int32, supportedTypes []string) *Ingestor {
 	ctx, cancel := context.WithCancel(context.Background())
 	id := common.GenerateUUID()
-	return &Ingestor{
+	ingestor := &Ingestor{
 		id:                     id,
 		name:                   name,
 		ctx:                    ctx,
@@ -130,6 +137,8 @@ func NewIngestor(name string, maxConcurrency int32, supportedTypes []string) *In
 		ingestionTaskletDAO:    dao.NewIngestionTaskletDAO(),
 		ingestionTaskletLogDAO: dao.NewIngestionTaskletLogDAO(),
 	}
+	ingestor.runDocumentTask = ingestor.defaultRunDocumentTask
+	return ingestor
 }
 
 func (e *Ingestor) ID() string {
@@ -582,14 +591,13 @@ func (e *Ingestor) executeTask(taskCtx *TaskContext) {
 	latestLog.Checkpoint = checkpointMap
 	_ = totalStep // unused in this temporary integration
 
-	// Run parseDocument (temporary hardcode, replaces sleep loop)
 	select {
 	case <-ctx.Done():
 		common.Info(fmt.Sprintf("Task %s cancelled", task.ID))
 		return
 	default:
 	}
-	if err := e.parseDocument(ctx, task); err != nil {
+	if err := e.runTask(ctx, task, taskCtx); err != nil {
 		common.Error(fmt.Sprintf("Task %s failed", task.ID), err)
 		if uErr := e.ingestionTaskDAO.UpdateStatus(task.ID, common.FAILED); uErr != nil {
 			common.Error(fmt.Sprintf("Failed to set task %s to FAILED", task.ID), uErr)
@@ -604,6 +612,30 @@ func (e *Ingestor) executeTask(taskCtx *TaskContext) {
 	}
 
 	common.Info(fmt.Sprintf("Task %s completed", task.ID))
+}
+
+func (e *Ingestor) runTask(ctx context.Context, task *entity.IngestionTask, taskCtx *TaskContext) error {
+	docTaskCtx, err := taskpkg.LoadTaskContext(task.ID)
+	if err == nil && strings.HasPrefix(docTaskCtx.Task.TaskType, "dataflow") {
+		progressFn := func(prog float64, msg string) {
+			taskCtx.Progress = int32(prog * 100)
+			if msg != "" {
+				common.Info(fmt.Sprintf("Task %s progress=%.2f msg=%s", task.ID, prog, msg))
+			}
+		}
+		return e.runDocumentTask(ctx, task, progressFn)
+	}
+
+	return e.parseDocument(ctx, task)
+}
+
+func (e *Ingestor) defaultRunDocumentTask(ctx context.Context, ingestionTask *entity.IngestionTask, progressFn func(float64, string)) error {
+	taskCtx, err := taskpkg.LoadTaskContext(ingestionTask.ID)
+	if err != nil {
+		return err
+	}
+	taskCtx.ProgressFunc = progressFn
+	return taskpkg.NewTaskHandler(taskCtx).Handle()
 }
 
 // parseDocument is a temporary hardcoded method that loads a document from
@@ -676,13 +708,13 @@ func (e *Ingestor) parseDocument(ctx context.Context, task *entity.IngestionTask
 	common.Info(fmt.Sprintf("PDF parsed: %d sections", len(sections)))
 
 	// 5. Convert parsed sections to chunks
-	chunks := prepareDocs(sections, doc.ID, doc.KbID, *doc.Name, 0)
+	chunks := taskpkg.PrepareDocs(sections, doc.ID, doc.KbID, *doc.Name, 0)
 
 	// 6. Upload chunk images to storage
 	putFn := func(bucket, fnm string, binary []byte) error {
 		return storageImpl.Put(bucket, fnm, binary)
 	}
-	if err := UploadChunkImages(sections, chunks, doc.KbID, putFn); err != nil {
+	if err := taskpkg.UploadChunkImages(sections, chunks, doc.KbID, putFn); err != nil {
 		return fmt.Errorf("upload chunk images: %w", err)
 	}
 

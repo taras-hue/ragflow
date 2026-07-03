@@ -218,6 +218,9 @@ backup
 
 /target
 
+# Local-only dataflow golden samples
+internal/ingestion/task/testdata/
+
 # Do not include in PR (local dev / build artifacts)
 ragflow.egg-info/
 uv-aarch64*.tar.gz

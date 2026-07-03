@@ -14,12 +14,11 @@
 //  limitations under the License.
 //
 
-package ingestion
+package task
 
 import (
 	"encoding/base64"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/cespare/xxhash/v2"
@@ -38,7 +37,7 @@ type Chunk struct {
 	DocNameKwd        string  `json:"docnm_kwd"`            // document file name
 	ContentWithWeight string  `json:"content_with_weight"`  // main text content
 	CreateTime        string  `json:"create_time"`          // "2006-01-02 15:04:05"
-	CreateTimestamp   float64 `json:"create_timestamp_flt"`  // Unix timestamp
+	CreateTimestamp   float64 `json:"create_timestamp_flt"` // Unix timestamp
 	ImgID             string  `json:"img_id"`               // image ID (from MinIO or inline)
 	PageNumInt        []int   `json:"page_num_int"`         // page numbers
 	TopInt            []int   `json:"top_int"`              // top positions
@@ -57,7 +56,7 @@ type Chunk struct {
 //
 // This is a pure function with no I/O side effects. Image upload to MinIO
 // is handled separately by the caller.
-func prepareDocs(sections []map[string]any, docID, kbID, docName string, pagerank int) []Chunk {
+func PrepareDocs(sections []map[string]any, docID, kbID, docName string, pagerank int) []Chunk {
 	if len(sections) == 0 {
 		return nil
 	}
@@ -93,21 +92,18 @@ func prepareDocs(sections []map[string]any, docID, kbID, docName string, pageran
 		}
 
 		// Generate deterministic chunk ID: xxhash64(content_with_weight + doc_id) → hex
-		c.ID = chunkID(text, docID)
+		c.ID = ChunkID(text, docID)
 		chunks = append(chunks, c)
 	}
 
 	return chunks
 }
 
-// chunkID generates a deterministic chunk identifier matching Python's:
+// ChunkID generates a deterministic chunk identifier matching Python's:
 //
 //	xxhash.xxh64((content_with_weight + str(doc_id)).encode("utf-8", "surrogatepass")).hexdigest()
-func chunkID(contentWithWeight, docID string) string {
-	return strconv.FormatUint(
-		xxhash.Sum64String(contentWithWeight+docID),
-		16,
-	)
+func ChunkID(contentWithWeight, docID string) string {
+	return fmt.Sprintf("%016x", xxhash.Sum64String(contentWithWeight+docID))
 }
 
 // String returns a human-readable summary of the chunk for logging.

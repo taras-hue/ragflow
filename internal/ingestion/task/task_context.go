@@ -19,6 +19,8 @@ package task
 import (
 	"fmt"
 
+	"golang.org/x/sync/semaphore"
+
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
 )
@@ -30,6 +32,19 @@ type TaskContext struct {
 	Doc    entity.Document
 	KB     entity.Knowledgebase
 	Tenant entity.Tenant
+
+	// File is an optional file object for dataflow pipeline debugging.
+	// Mirrors Python: task["file"] — passed through to Pipeline.run().
+	File any
+
+	// EmbedLimiter limits embedding API concurrency.
+	// If nil, no concurrency limit is applied.
+	// Mirrors Python: ctx.embed_limiter (asyncio.Semaphore)
+	EmbedLimiter *semaphore.Weighted
+
+	// ProgressFunc updates the task-level progress state.
+	// If nil, a no-op callback is used.
+	ProgressFunc ProgressFunc
 }
 
 // LoadTaskContext loads the full task context following the FK chain: task → document → knowledgebase → tenant.
@@ -55,9 +70,10 @@ func LoadTaskContext(taskID string) (*TaskContext, error) {
 	}
 
 	return &TaskContext{
-		Task:   *task,
-		Doc:    *doc,
-		KB:     *kb,
-		Tenant: *tenant,
+		Task:         *task,
+		Doc:          *doc,
+		KB:           *kb,
+		Tenant:       *tenant,
+		ProgressFunc: func(prog float64, msg string) {},
 	}, nil
 }
