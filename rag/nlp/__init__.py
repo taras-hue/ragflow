@@ -208,7 +208,11 @@ def random_choices(arr, k):
 
 def not_bullet(line):
     patt = [
-        r"0", r"[0-9]+ +[0-9~个只-]", r"[0-9]+\.{2,}"
+        r"0", r"[0-9]+ +[0-9~个只-]", r"[0-9]+\.{2,}",
+        # Three-or-more-level clause cross-reference immediately followed by Chinese
+        # possessive/locative particle (的 or 中) — these are body-text cross-references
+        # such as "11.5.14.2的试验" (the test of clause 11.5.14.2), not section headings.
+        r"[0-9]+(\.[0-9]+){2,}[的中]",
     ]
     return any([re.match(r, line) for r in patt])
 
