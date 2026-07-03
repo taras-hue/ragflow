@@ -7,6 +7,19 @@ import (
 	"testing"
 )
 
+// ---- test helpers ----
+
+func newTestTextBox(page int, x0, x1, top, bottom float64, text string) pdf.TextBox {
+	return pdf.TextBox{
+		PageNumber: page,
+		X0:         x0,
+		X1:         x1,
+		Top:        top,
+		Bottom:     bottom,
+		Text:       text,
+	}
+}
+
 func TestAssignColumn(t *testing.T) {
 	boxes := []pdf.TextBox{
 		{PageNumber: 0, X0: 50, Text: "col0-left"},

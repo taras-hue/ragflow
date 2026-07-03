@@ -417,7 +417,8 @@ func (p *Parser) retryZoom(ctx context.Context, engine pdf.PDFEngine,
 	slog.Info("zoom retry: re-rendering", "oldZoom", p.Config.Zoom, "newZoom", retryZoomVal)
 	for pg := fromPage; pg <= toPage; pg++ {
 		img, err := engine.RenderPageImage(pg, retryDPI)
-		if err != nil {slog.Warn("zoom retry: render failed", "page", pg, "err", err)
+		if err != nil {
+			slog.Warn("zoom retry: render failed", "page", pg, "err", err)
 			continue
 		}
 		pageImages[pg] = img

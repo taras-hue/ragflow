@@ -60,7 +60,7 @@ func determineBestKForPage(boxes, result []pdf.TextBox, indices []int, pg int, p
 	x0s, minX0, maxX1 := extractX0Values(boxes, indices)
 	pageWidth := maxX1 - minX0
 	indentTol := pageWidth * 0.12
-	x0s = applyIndentTolerance(x0s, minX0, indentTol)
+	applyIndentTolerance(x0s, minX0, indentTol)
 
 	bestK, _ := findBestK(x0s, n)
 	pageCols[pg] = bestK
@@ -85,15 +85,12 @@ func extractX0Values(boxes []pdf.TextBox, indices []int) (x0s []float64, minX0 f
 }
 
 // applyIndentTolerance adjusts x0 values that are close to minX0 to improve clustering
-func applyIndentTolerance(x0s []float64, minX0, indentTol float64) []float64 {
-	result := make([]float64, len(x0s))
-	copy(result, x0s)
-	for i := range result {
-		if math.Abs(result[i]-minX0) < indentTol {
-			result[i] = minX0
+func applyIndentTolerance(x0s []float64, minX0, indentTol float64) {
+	for i := range x0s {
+		if math.Abs(x0s[i]-minX0) < indentTol {
+			x0s[i] = minX0
 		}
 	}
-	return result
 }
 
 // findBestK tries k from 1 to min(4, n) and returns the k with the best silhouette score

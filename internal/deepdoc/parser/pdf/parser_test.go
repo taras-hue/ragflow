@@ -14,6 +14,24 @@ import (
 	util "ragflow/internal/deepdoc/parser/pdf/util"
 )
 
+// ---- test helpers ----
+
+func newTestParser() *Parser {
+	return &Parser{Config: pdf.DefaultParserConfig()}
+}
+
+func newMockDocAnalyzer(healthy bool, boxes []pdf.OCRBox, texts []pdf.OCRText) *MockDocAnalyzer {
+	return &MockDocAnalyzer{
+		Healthy:   healthy,
+		OCRBoxes:  boxes,
+		OCRTexts:  texts,
+	}
+}
+
+func newSimpleMockDocAnalyzer() *MockDocAnalyzer {
+	return &MockDocAnalyzer{Healthy: true}
+}
+
 // ── OCR fallback ──────────────────────────────────────────────────────
 
 func TestOCR_Fallback(t *testing.T) {
