@@ -253,11 +253,11 @@ func (p *Parser) extractPages(ctx context.Context, engine pdf.PDFEngine,
 
 // setupPageConcurrency sets up the concurrency primitives for page processing.
 func (p *Parser) setupPageConcurrency() (chan struct{}, *sync.WaitGroup) {
-	cap := p.Config.MaxOCRConcurrency
-	if cap <= 0 {
-		cap = 1
+	maxConc := p.Config.MaxOCRConcurrency
+	if maxConc <= 0 {
+		maxConc = 1
 	}
-	return make(chan struct{}, cap), &sync.WaitGroup{}
+	return make(chan struct{}, maxConc), &sync.WaitGroup{}
 }
 
 // processPageSync processes a page synchronously (normal pages with non-garbled chars).
@@ -616,33 +616,3 @@ func matchTableImage(sec *pdf.Section, tableImgByRegion map[string]string) (stri
 	return "", false
 }
 
-// mergePageResults collects per-page OCR results into the final output.
-// This is kept for backward compatibility.
-func mergePageResults(results []pageResult, boxes []pdf.TextBox, pageImages map[int]image.Image,
-	pageChars map[int][]pdf.TextChar, ocrUsedAny bool,
-	medianHeights, medianWidths map[int]float64,
-) ([]pdf.TextBox, map[int][]pdf.TextChar, bool, error) {
-	var errs []error
-	for _, r := range results {
-		if r.err != nil {
-			slog.Warn("page OCR failed", "page", r.pg, "err", r.err)
-			errs = append(errs, fmt.Errorf("page %d: %w", r.pg, r.err))
-			continue
-		}
-		if r.ocrUsed {
-			boxes = append(boxes, r.ocrBoxes...)
-			ocrUsedAny = true
-		} else if len(r.ocrBoxes) > 0 {
-			boxes = append(boxes, r.ocrBoxes...)
-		}
-		if r.pageImg != nil {
-			pageImages[r.pg] = r.pageImg
-		}
-		pageChars[r.pg] = r.chars
-		if r.ocrUsed {
-			medianHeights[r.pg] = util.MedianCharHeight(r.chars)
-			medianWidths[r.pg] = util.MedianCharWidth(r.chars)
-		}
-	}
-	return boxes, pageChars, ocrUsedAny, errors.Join(errs...)
-}

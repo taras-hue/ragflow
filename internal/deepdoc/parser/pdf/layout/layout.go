@@ -323,7 +323,6 @@ func shouldMergeBoxes(prev, curr *pdf.TextBox, mh, mw float64, isEnglish bool) b
 	anti := []bool{
 		endsWithOneOf(prevText, "。？！?"),
 		isEnglish && endsWithOneOf(prevText, ".!?"),
-		prev.PageNumber == curr.PageNumber && curr.Top-prev.Bottom > mh*1.5,
 		prev.PageNumber < curr.PageNumber && math.Abs(prev.X0-curr.X0) > mw*4,
 	}
 	detach := []bool{prev.X1 < curr.X0, prev.X0 > curr.X1}
@@ -345,7 +344,14 @@ func mergeTwoBoxes(prev, curr pdf.TextBox) pdf.TextBox {
 	prev.X0 = math.Min(prev.X0, curr.X0)
 	prev.X1 = math.Max(prev.X1, curr.X1)
 
-	slog.Debug("vm merge", "prev", prevText[:min(40, len(prevText))], "curr", currText[:min(40, len(currText))])
+	prevTrunc, currTrunc := prevText, currText
+	if r := []rune(prevTrunc); len(r) > 40 {
+		prevTrunc = string(r[:40])
+	}
+	if r := []rune(currTrunc); len(r) > 40 {
+		currTrunc = string(r[:40])
+	}
+	slog.Debug("vm merge", "prev", prevTrunc, "curr", currTrunc)
 
 	return prev
 }
