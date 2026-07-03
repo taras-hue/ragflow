@@ -233,6 +233,10 @@ func (p *Parser) extractPages(ctx context.Context, engine pdf.PDFEngine,
 		chars := prescanChars[pg]
 
 		if len(chars) > 0 && !util.IsGarbledPage(chars) {
+			if err := ctx.Err(); err != nil {
+				results[i] = pageResult{pg: pg, err: fmt.Errorf("cancelled before sync page %d: %w", pg, err)}
+				continue
+			}
 			results[i] = p.processPageSync(ctx, engine, pg, chars, pageImages, docAnalyzer)
 			continue
 		}
@@ -263,10 +267,12 @@ func (p *Parser) processPageSync(ctx context.Context, engine pdf.PDFEngine, pg i
 	pageImg, renderErr := RenderPageToImage(engine, pg)
 	if renderErr == nil && pageImg != nil {
 		pageImages[pg] = pageImg
+	} else if renderErr != nil {
+		slog.Warn("processPageSync: RenderPageToImage failed", "page", pg, "err", renderErr)
 	}
 
-	ocrBoxes, ocrUsed := p.processPageBoxes(ctx, pageImg, chars, pg, renderErr, docAnalyzer, false)
-	return pageResult{pg: pg, ocrBoxes: ocrBoxes, chars: chars, ocrUsed: ocrUsed}
+	ocrBoxes, updatedChars, ocrUsed := p.processPageBoxes(ctx, pageImg, chars, pg, renderErr, docAnalyzer, false)
+	return pageResult{pg: pg, ocrBoxes: ocrBoxes, chars: updatedChars, ocrUsed: ocrUsed}
 }
 
 // processPageAsync processes a page asynchronously (garbled pages or scan pages).
@@ -288,14 +294,17 @@ func (p *Parser) processPageAsync(ctx context.Context, engine pdf.PDFEngine, pg 
 		return pageResult{pg: pg, err: err}
 	}
 
-	ocrBoxes, ocrUsed := p.processPageBoxes(ctx, pageImg, chars, pg, nil, docAnalyzer, true)
-	return pageResult{pg: pg, ocrBoxes: ocrBoxes, chars: chars, ocrUsed: ocrUsed, pageImg: pageImg}
+	ocrBoxes, updatedChars, ocrUsed := p.processPageBoxes(ctx, pageImg, chars, pg, nil, docAnalyzer, true)
+	return pageResult{pg: pg, ocrBoxes: ocrBoxes, chars: updatedChars, ocrUsed: ocrUsed, pageImg: pageImg}
 }
 
 // processPageBoxes processes OCR box extraction for a page, shared between sync and async paths.
+// Returns (ocrBoxes, updatedChars, ocrUsed). The updatedChars includes synthetic OCR
+// chars appended when OCR detect+recognize succeeds — callers must use the returned
+// chars slice, not the original, to get correct median/layout calculations.
 func (p *Parser) processPageBoxes(ctx context.Context, pageImg image.Image, chars []pdf.TextChar, pg int,
 	renderErr error, docAnalyzer pdf.DocAnalyzer, isAsync bool,
-) ([]pdf.TextBox, bool) {
+) ([]pdf.TextBox, []pdf.TextChar, bool) {
 	var ocrBoxes []pdf.TextBox
 	ocrUsed := false
 
@@ -337,7 +346,7 @@ func (p *Parser) processPageBoxes(ctx context.Context, pageImg image.Image, char
 		}
 	}
 
-	return ocrBoxes, ocrUsed
+	return ocrBoxes, chars, ocrUsed
 }
 
 // collectPageResults collects and merges the per-page results.

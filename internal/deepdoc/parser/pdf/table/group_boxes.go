@@ -277,21 +277,22 @@ func compressColIndices(boxes []pdf.TextBox, rowMap map[int]int, compressed int)
 		// Assign compressed column by X-order (disjoint X → new col).
 		cMap := make(map[int]int) // original C → compressed col
 		right := 0.0
+		nCols := 0
 		for _, rb := range rowBoxes {
 			if len(cMap) == 0 || rb.x0 >= right {
-				cc := len(cMap)
-				cMap[rb.c] = cc
+				cMap[rb.c] = nCols
+				nCols++
 				right = rb.x1
 			} else {
 				// Overlapping X → merge into last column.
-				cMap[rb.c] = len(cMap) - 1
+				cMap[rb.c] = nCols - 1
 				if rb.x1 > right {
 					right = rb.x1
 				}
 			}
 		}
 		cCompressed[ri] = cMap
-		cMaxCol[ri] = len(cMap) - 1
+		cMaxCol[ri] = nCols - 1
 	}
 	return cCompressed, cMaxCol
 }

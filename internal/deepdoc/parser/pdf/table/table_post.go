@@ -240,15 +240,22 @@ type replacement struct {
 	boxIdx   int
 }
 
-// buildReplacements scans for data-source-attribution boxes to remove and maps
-// each table to overlapping table-layout boxes, producing the replacement list.
-func buildReplacements(boxes []pdf.TextBox, tables []pdf.TableItem) (map[int]bool, []replacement) {
+// buildRemoveSet scans for data-source-attribution boxes to remove.
+// Does NOT depend on table indices — safe to call before MergeTablesAcrossPages.
+func buildRemoveSet(boxes []pdf.TextBox) map[int]bool {
 	removeSet := make(map[int]bool)
 	for i := range boxes {
 		if boxes[i].LayoutType == pdf.LayoutTypeTable && isDataSourceBox(boxes[i].Text) {
 			removeSet[i] = true
 		}
 	}
+	return removeSet
+}
+
+// buildReplacementsAfterMerge maps each table to overlapping table-layout boxes,
+// producing the replacement list. Must be called AFTER MergeTablesAcrossPages so
+// that tableIdx in each replacement refers to the correct merged-table slot.
+func buildReplacementsAfterMerge(boxes []pdf.TextBox, tables []pdf.TableItem, removeSet map[int]bool) []replacement {
 	var reps []replacement
 	for ti := range tables {
 		for i := range boxes {
@@ -263,17 +270,30 @@ func buildReplacements(boxes []pdf.TextBox, tables []pdf.TableItem) (map[int]boo
 			}
 		}
 	}
+	return reps
+}
+
+// buildReplacements scans for data-source-attribution boxes to remove and maps
+// each table to overlapping table-layout boxes, producing the replacement list.
+// Deprecated: pre-merge variant kept for compatibility; prefer calling
+// buildRemoveSet + MergeTablesAcrossPages + buildReplacementsAfterMerge.
+func buildReplacements(boxes []pdf.TextBox, tables []pdf.TableItem) (map[int]bool, []replacement) {
+	removeSet := buildRemoveSet(boxes)
+	reps := buildReplacementsAfterMerge(boxes, tables, removeSet)
 	return removeSet, reps
 }
 
 func ExtractTableAndReplace(boxes []pdf.TextBox, tables []pdf.TableItem) []pdf.TextBox {
-	removeSet, replacements := buildReplacements(boxes, tables)
+	removeSet := buildRemoveSet(boxes)
 	if len(tables) == 0 {
 		return FilterBoxesByRemoveSet(boxes, removeSet)
 	}
 
 	MarkNoMergeTables(boxes, tables)
 	tables = MergeTablesAcrossPages(tables, nil)
+
+	// Build replacements AFTER merge so tableIdx refers to the merged slice.
+	replacements := buildReplacementsAfterMerge(boxes, tables, removeSet)
 
 	if len(replacements) == 0 && len(boxes) == 0 {
 		return handleImageOnlyPDFs(tables)
