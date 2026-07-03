@@ -15,9 +15,9 @@ type rb struct {
 	label          string
 }
 
-// groupBoxesByRC groups text boxes into a cell grid by R/C annotations.
-// Matches Python's construct_table: sort by R, merge nearby rows by Y proximity,
-// sort by C within each row, merge nearby columns by X proximity.
+// GroupBoxesByRC groups text boxes into a cell grid by R/C annotations.
+// Matches Python's construct_table: sort by R, sort by C within each row,
+// merge nearby columns by X proximity.
 func GroupBoxesByRC(boxes []pdf.TextBox) [][]pdf.TSRCell {
 	if len(boxes) == 0 {
 		return nil
@@ -57,11 +57,10 @@ func GroupBoxesByRC(boxes []pdf.TextBox) [][]pdf.TSRCell {
 	return buildGrid(cmap, cCompressed, cMaxCol, compressed)
 }
 
-// groupBoxesByYX groups boxes into a cell grid by Y/X coordinates,
+// GroupBoxesByYX groups boxes into a cell grid by Y/X coordinates,
 // matching Python's construct_table which uses sort_R_firstly and
-// sort_C_firstly when R/C annotations are absent.
-// This is test-only — used by table_parity_test.go to verify pipeline
-// parity with Python boxes that lack R/C annotations.
+// sort_C_firstly when R/C annotations are absent. Falls back from
+// GroupBoxesByRC when boxes lack R/C annotations.
 func GroupBoxesByYX(boxes []pdf.TextBox) [][]pdf.TSRCell {
 	if len(boxes) == 0 { return nil }
 	// Sort by (page, top, x0) — same as Python sort_R_firstly with R=-1.
@@ -192,16 +191,13 @@ func compressRowIndices(boxes []pdf.TextBox) (map[int]int, int) {
 	compressed := 0
 	rowMap[boxes[0].R] = 0
 	lastR := boxes[0].R
-	btm := boxes[0].Bottom
 	for i := 1; i < len(boxes); i++ {
 		if boxes[i].R != lastR {
 			compressed++
 			rowMap[boxes[i].R] = compressed
 			lastR = boxes[i].R
-			btm = boxes[i].Bottom
 		} else {
 			rowMap[boxes[i].R] = compressed
-			btm = (btm + boxes[i].Bottom) / 2.0
 		}
 	}
 	return rowMap, compressed
@@ -226,7 +222,9 @@ func collectBoxesPerRow(boxes []pdf.TextBox, rowMap map[int]int) (map[int]map[in
 		}
 		x0, y0, x1, y1, label := cellPosFromBox(b)
 		if v, ok := cmap[r][c]; ok {
-			v.txt += " " + t
+			if t != "" {
+				v.txt += " " + t
+			}
 			// Merge spanning coordinates (use widest extent).
 			if b.H > 0 || b.SP > 0 {
 				v.label = cellLabelFromBox(b)
