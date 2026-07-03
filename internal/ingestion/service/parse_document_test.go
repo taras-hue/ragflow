@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,8 +183,8 @@ func TestParseDocument_DocNotFound(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for doc not found")
 	}
-	if !errors.Is(err, errors.New("record not found")) {
-		// Just check it contains the root error
+	if !strings.Contains(err.Error(), "record not found") {
+		t.Errorf("expected error containing %q, got %q", "record not found", err.Error())
 	}
 }
 

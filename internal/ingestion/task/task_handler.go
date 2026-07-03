@@ -146,5 +146,8 @@ func getEmbeddingDimension(model *models.EmbeddingModel) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("test encode failed: %w", err)
 	}
+	if len(embeds) == 0 {
+		return 0, fmt.Errorf("test encode returned no embeddings")
+	}
 	return len(embeds[0].Embedding), nil
 }

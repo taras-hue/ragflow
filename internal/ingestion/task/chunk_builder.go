@@ -20,6 +20,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/cespare/xxhash/v2"
 )
@@ -109,8 +110,8 @@ func ChunkID(contentWithWeight, docID string) string {
 // String returns a human-readable summary of the chunk for logging.
 func (c *Chunk) String() string {
 	preview := c.ContentWithWeight
-	if len(preview) > 80 {
-		preview = preview[:80] + "..."
+	if utf8.RuneCountInString(preview) > 80 {
+		preview = string([]rune(preview)[:80]) + "..."
 	}
 	return fmt.Sprintf("Chunk{id=%s doc=%s page=%v top=%v text=%q}",
 		c.ID, c.DocID, c.PageNumInt, c.TopInt, preview)

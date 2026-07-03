@@ -280,6 +280,9 @@ func (s *DataflowService) embedChunks(ctx context.Context, chunks []map[string]a
 		}
 		vecs, tc, err := encodeTexts(model, batch)
 		if err != nil {
+			if lim := s.taskCtx.EmbedLimiter; lim != nil {
+				lim.Release(1)
+			}
 			s.progress(-1, fmt.Sprintf("[ERROR]: %v", err))
 			return nil, tokenConsumption, err
 		}
@@ -405,7 +408,7 @@ func (s *DataflowService) insertChunks(ctx context.Context, chunks []map[string]
 		if _, err := s.insertChunksFunc(ctx, chunks[b:end], baseName, s.taskCtx.Doc.KbID); err != nil {
 			return err
 		}
-		if b%128 == 0 {
+		if (b/bulkSize)%128 == 0 {
 			s.progress(0.8+0.1*float64(b+1)/float64(len(chunks)), "")
 		}
 	}

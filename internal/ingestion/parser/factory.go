@@ -23,22 +23,49 @@ import (
 
 // GetParser returns a parser for the given file type.
 func GetParser(fileType utility.FileType, config map[string]string) (FileParser, error) {
-	libType, ok := config["lib_type"]
-	if !ok {
-		return nil, fmt.Errorf("missing lib_type config")
+	libTypeFromConfig := func() (string, error) {
+		libType, ok := config["lib_type"]
+		if !ok {
+			return "", fmt.Errorf("missing lib_type config")
+		}
+		return libType, nil
 	}
 	switch fileType {
 	case utility.FileTypePPTX:
+		libType, err := libTypeFromConfig()
+		if err != nil {
+			return nil, err
+		}
 		return NewPPTXParser(libType)
 	case utility.FileTypePPT:
+		libType, err := libTypeFromConfig()
+		if err != nil {
+			return nil, err
+		}
 		return NewPPTParser(libType)
 	case utility.FileTypeXLSX:
+		libType, err := libTypeFromConfig()
+		if err != nil {
+			return nil, err
+		}
 		return NewXLSXParser(libType)
 	case utility.FileTypeXLS:
+		libType, err := libTypeFromConfig()
+		if err != nil {
+			return nil, err
+		}
 		return NewXLSParser(libType)
 	case utility.FileTypeDOCX:
+		libType, err := libTypeFromConfig()
+		if err != nil {
+			return nil, err
+		}
 		return NewDOCXParser(libType)
 	case utility.FileTypeDOC:
+		libType, err := libTypeFromConfig()
+		if err != nil {
+			return nil, err
+		}
 		return NewDOCParser(libType)
 	case utility.FileTypePDF:
 		return NewPDFParser(), nil

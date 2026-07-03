@@ -102,13 +102,11 @@ func TestPrepareDocs_IDFormat(t *testing.T) {
 
 	id := chunks[0].ID
 	// xxhash64 hex digest is 16 hex chars (64 bits = 16 hex digits)
-	matched, _ := regexp.MatchString(`^[0-9a-f]{1,16}$`, id)
+	matched, _ := regexp.MatchString(`^[0-9a-f]{16}$`, id)
 	if !matched {
 		t.Errorf("ID %q does not match hex format", id)
 	}
-	if len(id) == 0 {
-		t.Error("ID is empty")
-	}
+
 }
 
 func TestPrepareDocs_IDDeterministic(t *testing.T) {

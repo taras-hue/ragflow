@@ -35,7 +35,9 @@ type ChatAPIConfig struct {
 }
 
 // ChatConfig mirrors modelModule.ChatConfig (may be nil).
-type ChatConfig struct{}
+type ChatConfig struct {
+	MaxTokens int `json:"max_tokens,omitempty"`
+}
 
 // ChatResponse mirrors modelModule.ChatResponse.
 type ChatResponse struct {
@@ -79,11 +81,14 @@ func (d *ModelImageDescriber) DescribeImage(ctx context.Context, img image.Image
 
 	var chatCfg *ChatConfig
 	if d.maxTokens > 0 {
-		chatCfg = &ChatConfig{}
+		chatCfg = &ChatConfig{MaxTokens: d.maxTokens}
 	}
 	resp, err := d.driver.ChatWithMessages(d.modelName, msgs, d.apiConfig, chatCfg)
 	if err != nil {
 		return "", fmt.Errorf("image describe: %w", err)
+	}
+	if resp == nil {
+		return "", errors.New("image describe: nil response")
 	}
 	if resp.Answer == nil || *resp.Answer == "" {
 		return "", errors.New("image describe: empty response")
