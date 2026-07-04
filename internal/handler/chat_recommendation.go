@@ -44,7 +44,7 @@ type ChatRecommendationRequest struct {
 func (h *ChatHandler) Recommendation(c *gin.Context) {
 	user, errorCode, errorMessage := GetUser(c)
 	if errorCode != common.CodeSuccess {
-		jsonError(c, errorCode, errorMessage)
+		common.ErrorWithCode(c, int(errorCode), errorMessage)
 		return
 	}
 
@@ -63,5 +63,5 @@ func (h *ChatHandler) Recommendation(c *gin.Context) {
 		return
 	}
 
-	jsonResponse(c, common.CodeSuccess, questions, "success")
+	common.SuccessWithData(c, questions, "success")
 }
