@@ -75,6 +75,8 @@ type ChatUsage struct {
 type EmbeddingData struct {
 	Embedding []float64 `json:"embedding"`
 	Index     int       `json:"index"`
+	// TODO: place holder for token count, need to add implementation
+	TokenCount int `json:"token_count"`
 }
 
 type RerankResult struct {

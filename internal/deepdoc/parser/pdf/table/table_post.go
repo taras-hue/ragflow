@@ -258,7 +258,7 @@ func ExtractTableAndReplace(boxes []pdf.TextBox, tables []pdf.TableItem) []pdf.T
 	return out
 }
 
-// consolidateFigures merges figure boxes that share the same LayoutNo
+// ConsolidateFigures merges figure boxes that share the same LayoutNo
 // (i.e., belong to the same DLA figure region) into a single pdf.TextBox.
 // Matches Python's _extract_table_figure + insert_table_figures which pops
 // individual figure boxes and re-inserts one consolidated figure block
