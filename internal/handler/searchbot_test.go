@@ -571,6 +571,7 @@ func TestAskHandler_WhitespaceKbIDFiltered(t *testing.T) {
 	}
 }
 
+
 func TestParseMindMapMarkdown_ListUnderHeading(t *testing.T) {
 	got := parseMindMapMarkdown("# Product\n- Features\n  - Search")
 	if got.ID != "Product" {
